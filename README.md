@@ -11,6 +11,6 @@ dotnet restore AppTemplate.slnx
 dotnet build AppTemplate.slnx
 ```
 
-To run the API directly, configure `API/local.settings.json` with `FUNCTIONS_WORKER_RUNTIME` set to `dotnet-isolated`, `AzureWebJobsStorage`, `ConnectionStrings:Storage`, and `APP_TEMPLATE_SECRETS_URI`, then run `dotnet run --project API` from the repository root (Core Tools must be on `PATH`). The Aspire AppHost can supply resource configuration when running the full application. Do not commit local secrets.
+To run the API directly, configure `API/local.settings.json` with `FUNCTIONS_WORKER_RUNTIME` set to `dotnet-isolated`, `AzureWebJobsStorage`, `ConnectionStrings:Storage`, and `APP_TEMPLATE_SECRETS_URI`, then run `dotnet run` from the `API` directory (Core Tools must be on `PATH`). The Aspire AppHost can supply resource configuration when running the full application. Do not commit local secrets.
 
 .NET 11 Functions use the isolated worker model. On Azure, use Flex Consumption, Premium, Dedicated, or another supported hosting option; legacy Linux Consumption does not support .NET 10 or later. See the [Functions runtime support matrix](https://learn.microsoft.com/azure/azure-functions/functions-versions) for current plan and version support.
