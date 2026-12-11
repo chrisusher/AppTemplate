@@ -29,7 +29,7 @@ var otlpProtocol = string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTE
 var api = builder.AddAzureFunctionsProject("API", "../API/API.csproj")
     .WaitFor(storage)
     .WithHostStorage(storage)
-    .WithEnvironment("AppTemplate__EnableFullIntegrations", enableFullIntegrations)
+    .WithEnvironment("AppTemplate__EnableFullIntegrations", enableFullIntegrations.ToString())
     .WithEnvironment("OTEL_EXPORTER_OTLP_ENDPOINT", dashboardOtlpEndpoint)
     .WithEnvironment("OTEL_EXPORTER_OTLP_PROTOCOL", otlpProtocol)
     .WithHttpHealthCheck("/api/health")
