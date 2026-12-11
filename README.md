@@ -11,7 +11,23 @@ dotnet restore AppTemplate.slnx
 dotnet build AppTemplate.slnx
 ```
 
-To run the API directly, configure `API/local.settings.json` with `FUNCTIONS_WORKER_RUNTIME` set to `dotnet-isolated`, `AzureWebJobsStorage`, `ConnectionStrings:Storage`, and `APP_TEMPLATE_SECRETS_URI`, then run `dotnet run` from the `API` directory (Core Tools must be on `PATH`). The Aspire AppHost can supply resource configuration when running the full application. Do not commit local secrets.
+## Local development
+
+The default Aspire graph runs only the API and its health endpoint. It uses the Azurite storage emulator for the Azure Functions host and does not start Cosmos DB, Key Vault, Service Bus, Foundry, Redis, or the web frontend. No Azure subscription or Azure credentials are needed.
+
+Prerequisites are the .NET 11 SDK pinned by `global.json`, Aspire CLI 17, Docker, and Azure Functions Core Tools v4 with .NET 11 support. From the `AppHost` directory, start the local graph:
+
+```sh
+aspire start
+```
+
+Use the Aspire dashboard to open the API's HTTP endpoint, then request `/api/health`; it returns `Healthy`. Aspire configures the Functions host storage through the local Azurite emulator. Do not commit local secrets.
+
+## Full integration graph
+
+The original graph, including the web frontend and optional Azure integrations, is available when configured. Set `AppTemplate__EnableFullIntegrations=true` in the AppHost environment (or set `AppTemplate:EnableFullIntegrations` in AppHost configuration), provide the Aspire `environment` parameter, and authenticate to Azure with access to the configured Cosmos DB, Key Vault, Service Bus, and Foundry resources. The graph passes the storage connection, Cosmos endpoint/key/database, environment, and Key Vault URI to the API. Redis and the remaining resource references are also enabled in this mode.
+
+To run the API directly instead of through Aspire, configure `API/local.settings.json` with `FUNCTIONS_WORKER_RUNTIME` set to `dotnet-isolated` and `AzureWebJobsStorage`. The default local API does not register cloud clients. Set `AppTemplate:EnableFullIntegrations` to `true` only when also supplying `ConnectionStrings:Storage`, Cosmos DB settings, and `APP_TEMPLATE_SECRETS_URI`.
 
 .NET 11 Functions use the isolated worker model. On Azure, use Flex Consumption, Premium, Dedicated, or another supported hosting option; legacy Linux Consumption does not support .NET 10 or later. See the [Functions runtime support matrix](https://learn.microsoft.com/azure/azure-functions/functions-versions) for current plan and version support.
 

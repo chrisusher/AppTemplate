@@ -14,7 +14,8 @@ public static class Services
 {
     public static IServiceCollection AddServices(
         this IServiceCollection services,
-        IConfiguration configuration
+        IConfiguration configuration,
+        bool includeCloudIntegrations
     )
     {
         services.AddLogging(logging =>
@@ -43,26 +44,6 @@ public static class Services
             });
         });
 
-        #region Azure Services
-
-        services.AddAzureClients(config =>
-        {
-            var storageConnectionString = configuration.GetConnectionString("Storage")
-                ?? throw new InvalidOperationException("ConnectionStrings:Storage is not set in configuration");
-
-            config.AddBlobServiceClient(storageConnectionString)
-                .WithName("AppTemplate");
-
-            // Add KeyVault
-            var keyVaultConfig = configuration
-                .GetSection("KeyVault")
-                .Get<KeyVaultConfig>();
-
-            config.AddSecretClient(new Uri(configuration["APP_TEMPLATE_SECRETS_URI"] ?? throw new InvalidOperationException("APP_TEMPLATE_SECRETS_URI is not set in configuration")));
-        });
-
-        #endregion
-
         var functionsConfig = configuration
             .GetSection("Functions")
             .Get<FunctionsConfig>() ?? new FunctionsConfig();
@@ -71,39 +52,60 @@ public static class Services
             .GetSection("Global")
             .Get<GlobalConfig>() ?? new GlobalConfig();
 
-        services.AddDbContext<DatabaseContext>(options =>
+        if (includeCloudIntegrations)
         {
-            var accountEndpoint = NormaliseCosmosAccountEndpoint(configuration["database:accountEndpoint"] ?? configuration["database__accountEndpoint"] ?? string.Empty);
-            var accountKey = configuration["Database:Key"] ?? configuration["Database__Key"] ?? string.Empty;
+            #region Azure Services
 
-            var databaseName = ResolveCosmosDatabaseName(configuration, globalConfig.Environment);
+            services.AddAzureClients(config =>
+            {
+                var storageConnectionString = configuration.GetConnectionString("Storage")
+                    ?? throw new InvalidOperationException("ConnectionStrings:Storage is not set in configuration");
 
-            Console.WriteLine($"[AppTemplate] Using Cosmos endpoint '{accountEndpoint}' and database '{databaseName}'.");
+                config.AddBlobServiceClient(storageConnectionString)
+                    .WithName("AppTemplate");
 
-            options.UseCosmos(
-                accountEndpoint,
-                accountKey,
-                databaseName
-            );
+                var keyVaultUri = configuration["APP_TEMPLATE_SECRETS_URI"]
+                    ?? throw new InvalidOperationException("APP_TEMPLATE_SECRETS_URI is not set in configuration");
 
-            options.EnableSensitiveDataLogging();
+                config.AddSecretClient(new Uri(keyVaultUri));
+            });
+
+            #endregion
+
+            services.AddDbContext<DatabaseContext>(options =>
+            {
+                var accountEndpoint = NormaliseCosmosAccountEndpoint(configuration["database:accountEndpoint"] ?? configuration["database__accountEndpoint"] ?? string.Empty);
+                var accountKey = configuration["Database:Key"] ?? configuration["Database__Key"] ?? string.Empty;
+
+                var databaseName = ResolveCosmosDatabaseName(configuration, globalConfig.Environment);
+
+                Console.WriteLine($"[AppTemplate] Using Cosmos endpoint '{accountEndpoint}' and database '{databaseName}'.");
+
+                options.UseCosmos(
+                    accountEndpoint,
+                    accountKey,
+                    databaseName
+                );
+
+                options.EnableSensitiveDataLogging();
 
 #if DEBUG
-            options.EnableDetailedErrors();
-            options.LogTo(Console.WriteLine, LogLevel.Information);
+                options.EnableDetailedErrors();
+                options.LogTo(Console.WriteLine, LogLevel.Information);
 #endif
-        });
+            });
 
-        services.AddTransient<IStorageService>(services =>
-        {
-            var blobServiceClient = services.GetRequiredService<BlobServiceClient>();
+            services.AddTransient<IStorageService>(serviceProvider =>
+            {
+                var blobServiceClient = serviceProvider.GetRequiredService<BlobServiceClient>();
 
-            return new BlobStorageService(blobServiceClient);
-        });
+                return new BlobStorageService(blobServiceClient);
+            });
+        }
 
         #region Config
-        services.AddSingleton(functionsConfig!);
-        services.AddSingleton(globalConfig!);
+        services.AddSingleton(functionsConfig);
+        services.AddSingleton(globalConfig);
         #endregion
 
         #region Repositories

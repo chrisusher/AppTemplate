@@ -58,7 +58,9 @@ var host = new HostBuilder()
         services.AddHttpClient();
 
         var configuration = context.Configuration;
-        services.AddServices(configuration);
+        services.AddServices(
+            configuration,
+            configuration.GetValue<bool>("AppTemplate:EnableFullIntegrations"));
     })
     .Build();
 
