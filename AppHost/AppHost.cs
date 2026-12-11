@@ -4,7 +4,9 @@ var builder = DistributedApplication.CreateBuilder(args);
 
 builder.Environment.ApplicationName = "App-Template";
 
-var enableFullIntegrations = builder.Configuration.GetValue<bool>("AppTemplate:EnableFullIntegrations");
+var enableFullIntegrations = bool.TryParse(
+    builder.Configuration["AppTemplate:EnableFullIntegrations"],
+    out var configuredFullIntegrations) && configuredFullIntegrations;
 
 // Azure Functions needs host storage even when the optional cloud integrations are disabled.
 var storage = builder.AddAzureStorage("storage")
@@ -54,20 +56,18 @@ if (enableFullIntegrations)
     var foundryProject = foundry.AddProject("app-template-ai-project");
     foundry.AddDeployment("gpt56-luna", FoundryModel.OpenAI.Gpt56Luna);
 
-    api = api
-        .WaitFor(blobs)
-        .WithEnvironment("ConnectionStrings__Storage", blobs.Resource.ConnectionStringExpression)
-        .WithEnvironment("Database__DatabaseName", database.Resource.DatabaseName)
-        .WithEnvironment("Database__Key", cosmosDb.Resource.AccountKey!)
-        .WithEnvironment("Global__Environment", environment)
-        .WithEnvironment("APP_TEMPLATE_SECRETS_URI", keyVault.Resource.UriExpression)
-        .WithReference(blobs)
-        .WithReference(cache)
-        .WithReference(keyVault)
-        .WithReference(database)
-        .WithReference(serviceBus)
-        .WithReference(weatherQueue)
-        .WithReference(foundryProject);
+    api.WithEnvironment("ConnectionStrings__Storage", blobs.Resource.ConnectionStringExpression);
+    api.WithEnvironment("Database__DatabaseName", database.Resource.DatabaseName);
+    api.WithEnvironment("Database__Key", cosmosDb.Resource.AccountKey!);
+    api.WithEnvironment("Global__Environment", environment);
+    api.WithEnvironment("APP_TEMPLATE_SECRETS_URI", keyVault.Resource.UriExpression);
+    api.WithReference(blobs);
+    api.WithReference(cache);
+    api.WithReference(keyVault);
+    api.WithReference(database);
+    api.WithReference(serviceBus);
+    api.WithReference(weatherQueue);
+    api.WithReference(foundryProject);
 
     var frontend = builder.AddBlazorWasmApp("frontend", "../Web/Web.csproj")
         .WithReference(api)
